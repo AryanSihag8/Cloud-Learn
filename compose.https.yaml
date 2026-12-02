@@ -1,0 +1,24 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      CLOUDLEARN_DOMAIN: ${CLOUDLEARN_DOMAIN:?Set CLOUDLEARN_DOMAIN to your DNS hostname}
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/aws/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - web
+    logging:
+      driver: local
+
+volumes:
+  caddy-data:
+  caddy-config:

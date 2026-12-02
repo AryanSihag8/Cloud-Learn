@@ -1,0 +1,15 @@
+**/node_modules
+**/build
+**/.cache
+**/.env*
+**/*.pem
+**/*.key
+**/*.log
+.git
+.aws
+.agents
+.codex
+.cloudlearn-local
+Server/course-file
+Server/rest
+Server/test

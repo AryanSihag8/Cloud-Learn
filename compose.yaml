@@ -1,0 +1,83 @@
+name: cloudlearn
+services:
+  app:
+    build:
+      context: .
+      args:
+        REACT_APP_YOUTUBE_API_KEY: ${REACT_APP_YOUTUBE_API_KEY:-}
+        REACT_APP_VAPID_PUBLIC_KEY: ${REACT_APP_VAPID_PUBLIC_KEY:-}
+    image: cloudlearn:local
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 25s
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 768m
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env.production}
+      INSTRUCTOR_SIGNUP_CODE: ${INSTRUCTOR_SIGNUP_CODE:-}
+      MONGODB_ATLAS_URI: mongodb://cloudlearn:${MONGODB_PASSWORD:?Set MONGODB_PASSWORD in .env.production}@mongo:27017/cloudlearn?authSource=cloudlearn
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:8080}
+      SMTP_URL: ${SMTP_URL:-}
+      RESET_EMAIL_FROM: ${RESET_EMAIL_FROM:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      VAPID_PUBLIC_KEY: ${REACT_APP_VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      MODERATION_URL: ${MODERATION_URL:-}
+      RECOMMENDATION_URL: ${RECOMMENDATION_URL:-}
+      ONLINE_GRADER_URL: ${ONLINE_GRADER_URL:-}
+      FILE_GRADER_URL: ${FILE_GRADER_URL:-}
+      PLAGIARISM_URL: ${PLAGIARISM_URL:-}
+      PLAGIARISM_FILE_ORIGIN: ${PLAGIARISM_FILE_ORIGIN:-}
+      CERTIFICATE_URL: ${CERTIFICATE_URL:-}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/healthz').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+    ports:
+      - "127.0.0.1:4000:4000"
+    networks:
+      - web
+      - database
+    logging:
+      driver: local
+
+  mongo:
+    image: mongo:7.0
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.25"]
+    restart: unless-stopped
+    stop_grace_period: 25s
+    mem_limit: 768m
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: cloudlearn-admin
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGODB_ROOT_PASSWORD:?Set MONGODB_ROOT_PASSWORD in .env.production}
+      MONGO_INITDB_DATABASE: cloudlearn
+      MONGO_APP_PASSWORD: ${MONGODB_PASSWORD:?Set MONGODB_PASSWORD in .env.production}
+    volumes:
+      - mongo-data:/data/db
+      - ./deploy/aws/mongo-init.js:/docker-entrypoint-initdb.d/cloudlearn.js:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--host", "mongo", "--quiet", "--eval", "quit(db.adminCommand({ ping: 1 }).ok ? 0 : 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - database
+    logging:
+      driver: local
+
+networks:
+  web:
+  database:
+    internal: true
+
+volumes:
+  mongo-data:
